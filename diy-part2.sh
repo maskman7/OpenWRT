@@ -126,7 +126,27 @@ else
 	echo "[part2] 警告: 未找到 files/etc/aria2.conf 的 rpc-secret 行"
 fi
 
-# 10. 下载机（二）：qBittorrent 原生编入 —— vendor 包与配置勾选自检（失败即中止，避免白编 6 小时）
+# 10. 下载机（二）：qBittorrent 原生编入
+#     workflow 只把 files/ 与 .config 搬进 openwrt 构建树，仓库里的 package/ 必须自己同步，
+#     否则 vendor 包不会参与编译（build-22 就栽在这一步）。
+VENDOR_SRC="${GITHUB_WORKSPACE:-$(pwd)/..}/package"
+if [ -d "$VENDOR_SRC" ]; then
+	for d in "$VENDOR_SRC"/*/; do
+		[ -d "$d" ] || continue
+		name=$(basename "$d")
+		case "$name" in
+			qt6base|qt6tools|libdouble-conversion|qbittorrent-enhanced-edition)
+				rm -rf "package/$name"
+				cp -a "$d" "package/$name"
+				echo "[part2] vendor 包已同步: $name"
+				;;
+		esac
+	done
+else
+	echo "[part2] 警告: 未找到 vendor 包目录 $VENDOR_SRC"
+fi
+
+#     以下为自检：符号/依赖不对立即中止，避免白编 6 小时
 if [ -f package/qbittorrent-enhanced-edition/Makefile ]; then
 	echo "[part2] qbittorrent vendor 包就位"
 else
