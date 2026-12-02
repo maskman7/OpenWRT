@@ -146,6 +146,24 @@ else
 	echo "[part2] 警告: 未找到 vendor 包目录 $VENDOR_SRC"
 fi
 
+# 官方 feeds 默认已带 video 源（openwrt/video），里面有一套自己的 Qt6：
+#   qt6base / qt6tools / libdouble-conversion / qt6quick / qt6shadertools / qt6svg / qt6translations
+# 它和 vendor 包同名冲突，且它的 qt6base 写死 -DFEATURE_sql=OFF（qBittorrent 必须要 Qt6Sql，用不了）。
+# 摘掉这些软链，让 vendor 版成为唯一实现。
+for pkg in qt6base qt6tools libdouble-conversion qt6quick qt6shadertools qt6svg qt6translations; do
+	if [ -e "package/feeds/video/$pkg" ]; then
+		rm -rf "package/feeds/video/$pkg"
+		echo "[part2] 已屏蔽 video feed 的 $pkg"
+	fi
+done
+
+# cp -a 保留了源码旧 mtime，OpenWrt 增量扫描会认定目录没变而跳过，导致新包压根不注册
+# （build-23 就是这么丢的：libQt6Core 等符号全部 "does not exist"）。这里强制全量重扫。
+find package/qt6base package/qt6tools package/libdouble-conversion package/qbittorrent-enhanced-edition -type f -exec touch {} +
+rm -f tmp/.packageinfo tmp/.packagedeps tmp/.config-package.in tmp/.config-feeds.in
+rm -rf tmp/info
+echo "[part2] 已清理扫描缓存，vendor 包将重新注册"
+
 #     以下为自检：符号/依赖不对立即中止，避免白编 6 小时
 if [ -f package/qbittorrent-enhanced-edition/Makefile ]; then
 	echo "[part2] qbittorrent vendor 包就位"

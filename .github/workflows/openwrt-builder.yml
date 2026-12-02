@@ -64,6 +64,12 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        # 硬保险：defconfig 若把 vendor 包符号丢掉（同名 feed 冲突 / 增量扫描跳过），
+        # 这里 2 分钟内就失败，不会白跑几小时才发现 libQt6Core 不存在。
+        for sym in qbittorrent-enhanced-edition libQt6Core libQt6Sql libQt6Network libQt6Xml libdouble-conversion; do
+          grep -q "^CONFIG_PACKAGE_$sym=y" .config || { echo "::error::defconfig 丢失 CONFIG_PACKAGE_$sym（vendor 包未注册）"; exit 1; }
+        done
+        echo "vendor 符号校验通过: qbittorrent / Qt6 四件 / libdouble-conversion"
         make download -j8
         find dl -size -1024c -exec rm -f {} \;
 
