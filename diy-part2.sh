@@ -126,4 +126,26 @@ else
 	echo "[part2] 警告: 未找到 files/etc/aria2.conf 的 rpc-secret 行"
 fi
 
+# 10. 下载机（二）：qBittorrent 原生编入 —— vendor 包与配置勾选自检（失败即中止，避免白编 6 小时）
+if [ -f package/qbittorrent-enhanced-edition/Makefile ]; then
+	echo "[part2] qbittorrent vendor 包就位"
+else
+	echo "[part2] 错误: 缺少 package/qbittorrent-enhanced-edition/Makefile"
+	exit 1
+fi
+for sym in qbittorrent-enhanced-edition libQt6Core libQt6Network libQt6Sql libQt6Xml libdouble-conversion; do
+	if grep -q "^CONFIG_PACKAGE_$sym=y" .config; then
+		echo "[part2] 已勾选 $sym"
+	else
+		echo "[part2] 错误: .config 未勾选 $sym"
+		exit 1
+	fi
+done
+if grep -q 'krb5' package/qt6base/Makefile; then
+	echo "[part2] 错误: qt6base 仍依赖 krb5，OpenWrt 源里没有该包"
+	exit 1
+else
+	echo "[part2] qt6base 已去除 krb5 依赖"
+fi
+
 exit 0
