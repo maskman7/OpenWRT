@@ -4,10 +4,14 @@
 # （容器快照）的 upperdir；data_root 必须放在 ext4 等真实文件系统上，
 # 否则容器启动报 "filesystem on .../work not supported as upperdir"。
 # 盘未挂载时不随开机拉起 dockerd；插盘后由 hotplug 90-usb-downloads 启动。
+# 关闭 Docker 自动写 legacy iptables：fw4 走 nftables，dockerd 默认 --iptables=true
+# 会另写 DOCKER-* 链，两套防火墙并存触发概览「检测到旧版规则」告警。当前容器为
+# host 网络，不依赖 Docker 网桥/端口映射，关闭后不影响联网。
 
 [ -f /etc/config/dockerd ] || exit 0
 
 uci -q set dockerd.globals.data_root='/mnt/usb/docker/'
+uci -q set dockerd.globals.iptables='0'
 uci -q commit dockerd
 
 /etc/init.d/dockerd disable 2>/dev/null
