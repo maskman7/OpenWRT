@@ -4,7 +4,7 @@ config globals 'globals'
 
 config share 'downloads'
 	option name 'downloads'
-	option path '/mnt/usb/downloads'
+	option path '/mnt/usb'
 	option users 'maskman'
 	option read_only 'no'
 	option writeable 'yes'
