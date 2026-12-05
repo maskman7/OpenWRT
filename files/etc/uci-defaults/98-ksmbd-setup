@@ -1,6 +1,6 @@
 #!/bin/sh
 # 启用并固化 SMB（ksmbd）共享，挂到 U 盘根目录 /mnt/usb（共享名 downloads）。
-# 账号 maskman 的口令库随固件内置在 /etc/ksmbd/ksmbdpwd.db（600，仅存 NT 哈希），
+# 账号 maskman7 的口令库随固件内置在 /etc/ksmbd/ksmbdpwd.db（600，仅存 NT 哈希），
 # 口令为固定值，脚本里不写明文；共享项用 UCI 幂等写入，覆盖包自带默认配置。
 
 [ -x /etc/init.d/ksmbd ] || exit 0
@@ -15,7 +15,7 @@ done
 sec=$(uci -q add ksmbd share)
 uci -q set "ksmbd.$sec.name=downloads"
 uci -q set "ksmbd.$sec.path=/mnt/usb"
-uci -q set "ksmbd.$sec.users=maskman"
+uci -q set "ksmbd.$sec.users=maskman7"
 uci -q set "ksmbd.$sec.read_only=no"
 uci -q set "ksmbd.$sec.writeable=yes"
 uci -q set "ksmbd.$sec.guest_ok=no"
