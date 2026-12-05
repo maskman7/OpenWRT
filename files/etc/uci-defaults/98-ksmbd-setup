@@ -1,0 +1,31 @@
+#!/bin/sh
+# 启用并固化 SMB（ksmbd）共享 downloads。
+# 账号 maskman 的口令库随固件内置在 /etc/ksmbd/ksmbdpwd.db（600，仅存 NT 哈希），
+# 口令为固定值，脚本里不写明文；共享项用 UCI 幂等写入，覆盖包自带默认配置。
+
+[ -x /etc/init.d/ksmbd ] || exit 0
+
+chmod 600 /etc/ksmbd/ksmbdpwd.db 2>/dev/null
+
+# 清掉旧的 downloads 共享（按 name 匹配），再重建
+for sec in $(uci show ksmbd 2>/dev/null | awk -F= '/\.name=.downloads/{split($1,a,"."); print a[2]}'); do
+	uci -q delete "ksmbd.$sec"
+done
+
+sec=$(uci -q add ksmbd share)
+uci -q set "ksmbd.$sec.name=downloads"
+uci -q set "ksmbd.$sec.path=/mnt/usb/downloads"
+uci -q set "ksmbd.$sec.users=maskman"
+uci -q set "ksmbd.$sec.read_only=no"
+uci -q set "ksmbd.$sec.writeable=yes"
+uci -q set "ksmbd.$sec.guest_ok=no"
+uci -q set "ksmbd.$sec.force_root=1"
+uci -q set "ksmbd.$sec.create_mask=0666"
+uci -q set "ksmbd.$sec.dir_mask=0777"
+uci -q set "ksmbd.$sec.browseable=yes"
+uci -q commit ksmbd
+
+/etc/init.d/ksmbd enable 2>/dev/null
+/etc/init.d/ksmbd restart 2>/dev/null
+
+exit 0
