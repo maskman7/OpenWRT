@@ -39,10 +39,13 @@ if ! grep -qs " $TARGET " /proc/mounts; then
 fi
 
 if grep -qs " $TARGET " /proc/mounts; then
-	mkdir -p "$DL/.aria2" "$DL/.tmp" 2>/dev/null
+	mkdir -p "$DL/.aria2" "$DL/.tmp" \
+		"$TARGET/docker" "$TARGET/Configs/Xunlei" "$TARGET/Public/Downloads" 2>/dev/null
 	[ -f "$DL/.aria2/session" ] || : > "$DL/.aria2/session"
 	/etc/init.d/aria2 restart >/dev/null 2>&1
-	logger -t usb-dl "$DEVNAME 已挂载到 $TARGET，下载目录就绪，aria2 已重启"
+	# Docker 数据目录在 U 盘 ext4 上；盘已挂载后再拉起 dockerd（开机默认禁用，避免在根 overlay 上建嵌套层）
+	/etc/init.d/dockerd running 2>/dev/null || /etc/init.d/dockerd start >/dev/null 2>&1
+	logger -t usb-dl "$DEVNAME 已挂载到 $TARGET，下载目录就绪，aria2/dockerd 已拉起"
 else
 	logger -t usb-dl "$DEVNAME 已插入但未挂到 $TARGET，请到「磁盘管理」手动挂载"
 fi

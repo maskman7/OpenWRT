@@ -1,0 +1,15 @@
+#!/bin/sh
+# Docker 数据目录落到 U 盘 ext4。
+# 根分区是 tmpfs 上的 overlay，内核禁止把 overlayfs 再作为另一层 overlay
+# （容器快照）的 upperdir；data_root 必须放在 ext4 等真实文件系统上，
+# 否则容器启动报 "filesystem on .../work not supported as upperdir"。
+# 盘未挂载时不随开机拉起 dockerd；插盘后由 hotplug 90-usb-downloads 启动。
+
+[ -f /etc/config/dockerd ] || exit 0
+
+uci -q set dockerd.globals.data_root='/mnt/usb/docker/'
+uci -q commit dockerd
+
+/etc/init.d/dockerd disable 2>/dev/null
+
+exit 0
