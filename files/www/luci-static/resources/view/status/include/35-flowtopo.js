@@ -11,8 +11,9 @@
  *       接口聚合速率与累计流量来自内核计数。
  *
  * 挂接方式：本卡片除返回给标准 include 容器外，还通过 id 固定的区块直接
- * 挂到 #view 下，并用 MutationObserver 在视图被重建后补回（与主题自带
- * nftflow 流程图同一套存活机制），避免被概览视图的容器管线隐藏。
+ * 插到 #view 最前，并用 MutationObserver 在视图被重建后补回（与主题自带
+ * nftflow 流程图同一套存活机制），避免被概览视图的容器管线隐藏或被
+ * 自带防火墙规则长链挤到页面底部。
  */
 
 function fmtBitrate(bps) {
@@ -263,7 +264,8 @@ function attachSection() {
 		sec = E('div', { 'class': 'cbi-section', 'id': SECTION_ID }, [
 			E('div', { 'class': 'cbi-title' }, [ E('h3', {}, _('Traffic topology')) ])
 		]);
-		view.appendChild(sec);
+		/* 插到 #view 最前：避免被概览自带的防火墙规则长链（上万像素）挤到页面底部 */
+		view.insertBefore(sec, view.firstChild);
 	}
 
 	var old = sec.querySelector('.ft-card');
