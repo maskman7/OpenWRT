@@ -1,0 +1,10 @@
+#!/bin/sh
+# 启用 MaoFan 仪表盘数据采集服务（maofan-collector），保证概览有实时速率与流量数据。
+# 编入固件时包 postinst 在 instroot 阶段不执行，故在此显式 enable 开机自启。
+
+[ -x /etc/init.d/maofan-collector ] || exit 0
+
+/etc/init.d/maofan-collector enable 2>/dev/null
+/etc/init.d/maofan-collector restart 2>/dev/null
+
+exit 0

@@ -7,11 +7,12 @@ sed -i 's/192.168.1.1/192.168.18.254/g' package/base-files/files/bin/config_gene
 # 2. 主机名 -> MaskMan7WRT（openwrt 默认主机名为 OpenWrt）
 sed -i "s/hostname='OpenWrt'/hostname='MaskMan7WRT'/g" package/base-files/files/bin/config_generate
 
-# 3. 默认主题 -> vantage、默认语言 -> 简体中文（写入 uci-defaults，首启自动生效）
+# 3. 默认主题 -> maofan（vantage 保留在主题列表中可切换）、默认语言 -> 简体中文
+#    （写入 uci-defaults，首启自动生效；maofan 包的 30-luci-theme-maofan 仅注册主题不激活）
 mkdir -p package/base-files/files/etc/uci-defaults
 cat > package/base-files/files/etc/uci-defaults/99-default-theme <<'EOF'
 #!/bin/sh
-uci -q set luci.main.mediaurlbase=/luci-static/vantage
+uci -q set luci.main.mediaurlbase=/luci-static/maofan
 uci -q set luci.main.lang=zh_cn
 uci -q commit luci
 EOF
@@ -34,32 +35,6 @@ STATUS_INC="feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view
 rm -f "$STATUS_INC/10_system.js"
 find feeds package -type f -name '10_system.js' -path '*view/status/include*' -delete
 echo "[part2] 10_system.js 残留数量: $(find feeds package -type f -name '10_system.js' -path '*view/status/include*' | wc -l)"
-
-# 4b. 概览顶端注册 Packet path 流程图卡片（复用 vantage 自带 nftflow；占位 .nft-table 默认 display:none，
-#     无空框残留；卡片仅首次 render 返回占位，概览轮询重建 DOM 时返回 null 保留已画好的流程图）
-cat > "$STATUS_INC/15_flow.js" <<'FLOWEOF'
-'use strict';'require baseclass';
-// 概览顶端卡片：复用 vantage 主题自带的 nftflow 流程图（Packet path）。
-// nftflow 原本只在 状态→Nftables 页挂载；这里在概览 include 目录注册一张卡片，
-// 提供 .nft-table 占位容器后调用其 attach()，流程图主体由 nft 规则数据独立生成。
-// 概览会轮询重建卡片 DOM，故本卡片仅首次 render 返回占位，之后返回 null 保留已画好的流程图。
-var built = false;
-return baseclass.extend({
-	title: _('Packet path', 'vantage-theme'),
-	render: function() {
-		if (built) return null;
-		built = true;
-		var holder = E('div', { 'class': 'nft-table' }, [E('div', { 'class': 'nft-chains' })]);
-		setTimeout(function() {
-			var view = document.getElementById('view');
-			if (!view) return;
-			L.require('vantage-theme.nftflow').then(function(m) { m.attach(view); })
-				.catch(function(e) { if (window.console) console.warn('vantage: overview flow', e); });
-		}, 80);
-		return holder;
-	}
-});
-FLOWEOF
 
 # 5. iStore 链由 feeds install -a 自动链接（part1 已接 istore feed，.config 已勾 store 链）；
 #    无需在此手动 feeds install 兜底。官方 luci-app-package-manager 共存作兜底。
@@ -135,7 +110,7 @@ if [ -d "$VENDOR_SRC" ]; then
 		[ -d "$d" ] || continue
 		name=$(basename "$d")
 		case "$name" in
-			qt6base|qt6tools|libdouble-conversion|qbittorrent-enhanced-edition)
+			qt6base|qt6tools|libdouble-conversion|qbittorrent-enhanced-edition|maofan-data|maofan-stun|luci-app-maofan|luci-theme-maofan)
 				rm -rf "package/$name"
 				cp -a "$d" "package/$name"
 				echo "[part2] vendor 包已同步: $name"
@@ -159,7 +134,7 @@ done
 
 # cp -a 保留了源码旧 mtime，OpenWrt 增量扫描会认定目录没变而跳过，导致新包压根不注册
 # （build-23 就是这么丢的：libQt6Core 等符号全部 "does not exist"）。这里强制全量重扫。
-find package/qt6base package/qt6tools package/libdouble-conversion package/qbittorrent-enhanced-edition -type f -exec touch {} +
+find package/qt6base package/qt6tools package/libdouble-conversion package/qbittorrent-enhanced-edition package/maofan-data package/maofan-stun package/luci-app-maofan package/luci-theme-maofan -type f -exec touch {} +
 rm -f tmp/.packageinfo tmp/.packagedeps tmp/.config-package.in tmp/.config-feeds.in
 rm -rf tmp/info
 echo "[part2] 已清理扫描缓存，vendor 包将重新注册"
@@ -172,6 +147,22 @@ else
 	exit 1
 fi
 for sym in qbittorrent-enhanced-edition libQt6Core libQt6Network libQt6Sql libQt6Xml libdouble-conversion; do
+	if grep -q "^CONFIG_PACKAGE_$sym=y" .config; then
+		echo "[part2] 已勾选 $sym"
+	else
+		echo "[part2] 错误: .config 未勾选 $sym"
+		exit 1
+	fi
+done
+
+# MaoFan 主题/仪表盘自检：四个 vendor 包就位且 .config 已勾选
+for mp in maofan-data maofan-stun luci-app-maofan luci-theme-maofan; do
+	if [ ! -f "package/$mp/Makefile" ]; then
+		echo "[part2] 错误: 缺少 package/$mp/Makefile"
+		exit 1
+	fi
+done
+for sym in maofan-data maofan-stun luci-app-maofan luci-theme-maofan; do
 	if grep -q "^CONFIG_PACKAGE_$sym=y" .config; then
 		echo "[part2] 已勾选 $sym"
 	else
