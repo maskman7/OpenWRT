@@ -100,11 +100,30 @@ jobs:
         name: OpenWrt_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
         path: ${{ env.FIRMWARE }}
 
+    # 发布编号按远端已有 build-N 标签最大值 +1，与实际发布序号保持一致，
+    # 不再使用 github.run_number（它把历史失败/取消运行也计入，会导致跳号错位）。
+    - name: Compute next build tag
+      id: buildtag
+      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        latest=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+          -H "Accept: application/vnd.github+json" \
+          "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tags?per_page=100" \
+          | jq -r '.[].name' \
+          | sed -n 's/^build-\([0-9]\+\)$/\1/p' \
+          | sort -n | tail -1)
+        latest=${latest:-0}
+        next=$((latest + 1))
+        echo "BUILD_TAG=build-${next}" >> "$GITHUB_ENV"
+        echo "::notice::next release tag build-${next} (latest build-${latest})"
+
     - name: Upload firmware to release
       uses: softprops/action-gh-release@master
       if: env.UPLOAD_RELEASE == 'true' && !cancelled()
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
-        tag_name: build-${{ github.run_number }}
+        tag_name: ${{ env.BUILD_TAG }}
         files: ${{ env.FIRMWARE }}/*
