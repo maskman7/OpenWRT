@@ -14,6 +14,8 @@ end
 function open_qbt()
 	local ip = luci.sys.exec("uci get network.lan.ipaddr 2>/dev/null")
 	ip = ip:gsub("%s+", "")
+	-- 兼容 CIDR 写法（如 192.168.18.254/24）：去掉掩码段，避免拼进 URL 路径
+	ip = ip:gsub("/.*$", "")
 	if ip == "" then
 		ip = "192.168.18.254"
 	end
