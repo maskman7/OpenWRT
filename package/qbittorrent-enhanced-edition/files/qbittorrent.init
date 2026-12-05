@@ -21,6 +21,7 @@ start_service() {
 	config_get http_port "config" "http_port" "8080"
 
 	[ -d "$download_dir" ] || mkdir -p "$download_dir"
+	mkdir -p "$download_dir/.tmp" 2>/dev/null
 
 	if [ -f "$QBT_CONF" ]; then
 		sed -e "s,WebUI\\\Port=[0-9]*,WebUI\\\Port=$http_port,g" \

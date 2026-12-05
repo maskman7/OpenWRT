@@ -39,7 +39,7 @@ if ! grep -qs " $TARGET " /proc/mounts; then
 fi
 
 if grep -qs " $TARGET " /proc/mounts; then
-	mkdir -p "$DL/.aria2" 2>/dev/null
+	mkdir -p "$DL/.aria2" "$DL/.tmp" 2>/dev/null
 	[ -f "$DL/.aria2/session" ] || : > "$DL/.aria2/session"
 	/etc/init.d/aria2 restart >/dev/null 2>&1
 	logger -t usb-dl "$DEVNAME 已挂载到 $TARGET，下载目录就绪，aria2 已重启"
