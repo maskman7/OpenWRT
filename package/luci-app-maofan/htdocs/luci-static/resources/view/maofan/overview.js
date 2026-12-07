@@ -21,7 +21,7 @@ var connections = rpc.declare({
 var deviceSave = rpc.declare({
 	object: 'maofan',
 	method: 'device_save',
-	params: ['mac', 'name', 'icon'],
+	params: ['mac', 'name', 'icon', 'access'],
 	expect: {}
 });
 
@@ -107,8 +107,8 @@ return view.extend({
 					opts.limit || 200
 				);
 			},
-			deviceSave: function(mac, name, icon) {
-				return deviceSave(mac || '', name || '', icon || 'auto');
+			deviceSave: function(mac, name, icon, access) {
+				return deviceSave(mac || '', name || '', icon || 'auto', access || 'auto');
 			},
 			staticIpGet: function(mac) {
 				return staticIpGet(mac || '');
