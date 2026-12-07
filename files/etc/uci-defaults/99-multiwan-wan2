@@ -1,0 +1,41 @@
+#!/bin/sh
+# 多 WAN：LAN1（DSA p2）从 br-lan 剥离为独立 wan2 物理口，接第二路上联。
+# 默认 DHCP 获取地址、metric 20 作为备用链路（主 WAN 仍为 wan，metric 0）。
+# 双线负载 / 主备切换 / 按设备分流由 mwan3 接管（包已在 .config 编入）；
+# 本脚本只完成物理口剥离、基础接口与防火墙 zone 划分。
+
+# 定位 br-lan bridge 段（固件默认即 @device[0]，遍历兼容）
+br_idx=""
+for i in 0 1 2 3 4; do
+  [ "$(uci -q get network.@device[$i].name)" = "br-lan" ] && br_idx=$i && break
+done
+
+if [ -n "$br_idx" ]; then
+  uci delete network.@device[$br_idx].ports
+  uci add_list network.@device[$br_idx].ports='lan2'
+  uci add_list network.@device[$br_idx].ports='lan3'
+fi
+
+# wan2 接口：lan1 / DHCP / metric 20
+uci set network.wan2=interface
+uci set network.wan2.device='lan1'
+uci set network.wan2.proto='dhcp'
+uci set network.wan2.metric='20'
+
+# 定位 wan firewall zone，把 wan2 并入（共享 masquerade），判重避免重复
+wan_zone_idx=""
+for i in 0 1 2 3 4; do
+  [ "$(uci -q get firewall.@zone[$i].name)" = "wan" ] && wan_zone_idx=$i && break
+done
+
+if [ -n "$wan_zone_idx" ]; then
+  fw_net="$(uci -q get firewall.@zone[$wan_zone_idx].network)"
+  case " $fw_net " in
+    *" wan2 "*) ;;
+    *) uci add_list firewall.@zone[$wan_zone_idx].network='wan2' ;;
+  esac
+fi
+
+uci commit network
+uci commit firewall
+exit 0
