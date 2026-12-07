@@ -177,4 +177,24 @@ else
 	echo "[part2] qt6base 已去除 krb5 依赖"
 fi
 
+# ---- 持久化 overlay：给 jdcloud_re-cs-07 设备定义补 f2fs 工具链（对齐 link_nn6000-v1）----
+# 根因：rootdisk 在 rootfs 分区尾部建内嵌 overlay，空闲 >100MB 自动选 f2fs；
+# 此前固件缺 f2fs-tools/kmod-fs-f2fs，mkfs.f2fs 缺失导致首次格式化失败，回退 tmpfs 重启清空。
+# 这里把两个包写进设备 DEVICE_PACKAGES（上游标准位置）；.config 同时有显式勾选兜底。
+IPQ60XX_MK="target/linux/qualcommax/image/ipq60xx.mk"
+if [ -f "$IPQ60XX_MK" ]; then
+	awk '
+		/^define Device\/jdcloud_re-cs-07/ { inblk=1 }
+		inblk && /^[ \t]*DEVICE_PACKAGES/ && !/f2fs-tools/ {
+			$0 = $0 " kmod-fs-f2fs f2fs-tools"
+		}
+		/^endef/ { inblk=0 }
+		{ print }
+	' "$IPQ60XX_MK" > "$IPQ60XX_MK.tmp" && mv "$IPQ60XX_MK.tmp" "$IPQ60XX_MK"
+	echo "[part2] jdcloud_re-cs-07 DEVICE_PACKAGES 已补 f2fs 工具链"
+	grep -A9 "define Device/jdcloud_re-cs-07" "$IPQ60XX_MK" | grep DEVICE_PACKAGES || true
+else
+	echo "[part2] 警告: 未找到 $IPQ60XX_MK，f2fs 设备定义补丁跳过（.config 勾选仍生效）"
+fi
+
 exit 0
