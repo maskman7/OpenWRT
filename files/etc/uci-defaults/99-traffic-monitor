@@ -1,0 +1,28 @@
+#!/bin/sh
+# 流量可视化监控兜底：darkstat（实时 Web 看板 :667）+ vnstat2（长期流量统计/LuCI 曲线）。
+# 编入固件时包 postinst 在 instroot 阶段不执行，故在此显式设监控接口、enable 开机自启并重启。
+# 监控口取 br-lan（内网聚合口，可看到全部进出内网的上下行总量）；
+# 若要只看某条 WAN 外线，把 interface 改成 wan 或 wan2 即可。
+
+# ---- darkstat ----
+if [ -x /etc/init.d/darkstat ]; then
+	uci -q set darkstat.darkstat.interface='br-lan'
+	uci -q set darkstat.darkstat.httpaddr='0.0.0.0'
+	uci -q commit darkstat
+	/etc/init.d/darkstat enable 2>/dev/null
+	/etc/init.d/darkstat restart 2>/dev/null
+fi
+
+# ---- vnstat2 ----
+if [ -x /etc/init.d/vnstat ]; then
+	# 判重后加入 br-lan 监控口
+	case " $(uci -q get vnstat.vnstat.interface) " in
+		*" br-lan "*) ;;
+		*) uci -q add_list vnstat.vnstat.interface='br-lan' ;;
+	esac
+	uci -q commit vnstat
+	/etc/init.d/vnstat enable 2>/dev/null
+	/etc/init.d/vnstat restart 2>/dev/null
+fi
+
+exit 0
