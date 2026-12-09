@@ -4,10 +4,13 @@
 # 监控口取 br-lan（内网聚合口，可看到全部进出内网的上下行总量）；
 # 若要只看某条 WAN 外线，把 interface 改成 wan 或 wan2 即可。
 
+# 注：上游 config 段均为匿名段，必须用 @type[0] 索引定位；
+# 写 config.type 形式（如 vnstat.vnstat）定位不到段，add_list/set 会静默失败。
+
 # ---- darkstat ----
 if [ -x /etc/init.d/darkstat ]; then
-	uci -q set darkstat.darkstat.interface='br-lan'
-	uci -q set darkstat.darkstat.httpaddr='0.0.0.0'
+	uci -q set darkstat.@darkstat[0].interface='br-lan'
+	uci -q set darkstat.@darkstat[0].httpaddr='0.0.0.0'
 	uci -q commit darkstat
 	/etc/init.d/darkstat enable 2>/dev/null
 	/etc/init.d/darkstat restart 2>/dev/null
@@ -16,9 +19,9 @@ fi
 # ---- vnstat2 ----
 if [ -x /etc/init.d/vnstat ]; then
 	# 判重后加入 br-lan 监控口
-	case " $(uci -q get vnstat.vnstat.interface) " in
+	case " $(uci -q get vnstat.@vnstat[0].interface) " in
 		*" br-lan "*) ;;
-		*) uci -q add_list vnstat.vnstat.interface='br-lan' ;;
+		*) uci -q add_list vnstat.@vnstat[0].interface='br-lan' ;;
 	esac
 	uci -q commit vnstat
 	/etc/init.d/vnstat enable 2>/dev/null
