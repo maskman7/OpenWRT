@@ -85,6 +85,15 @@ uci -q delete mwan3.wan_only.use_member
 uci add_list mwan3.wan_only.use_member='wan_m1_w3'
 uci add_list mwan3.wan_only.use_member='wan6_m1_w3'
 
+# ---- 可选：指定设备强制走 wan2（默认注释，按需取消并替换 SRC_IP）----
+# 用法：把目标内网设备 IP 填到 src_ip，规则必须排在 default_rule 之前（本段位置即靠前）。
+# uci set mwan3.wan2_only=policy
+# uci add_list mwan3.wan2_only.use_member='wan2_m1_w2'
+# uci set mwan3.rule_wan2=rule
+# uci set mwan3.rule_wan2.src_ip='SRC_IP'
+# uci set mwan3.rule_wan2.family='ipv4'
+# uci set mwan3.rule_wan2.use_policy='wan2_only'
+
 # 默认规则：IPv4 走 balanced，IPv6 走 wan_only
 uci set mwan3.default_rule_v4=rule
 uci set mwan3.default_rule_v4.dest_ip='0.0.0.0/0'
