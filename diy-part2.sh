@@ -170,6 +170,35 @@ for sym in maofan-data maofan-stun luci-app-maofan luci-theme-maofan; do
 		exit 1
 	fi
 done
+# ---- nlbwmon（服务 → 带宽监控）面板卡死修复 ----
+# 根因：luci-app-nlbwmon 的显示页在 load() 里用 Promise.all 等四份数据，其中 loadOUI()
+# 写死从 https://raw.githubusercontent.com/jow-/oui-database/master/oui.json 拉厂商库。
+# 国内网络该请求不是报错而是挂起，L.resolveDefault 只兜显式异常兜不住“永不返回”，
+# 结果 Promise.all 永不完成、视图一直停在「加载视图中…」，看起来就像菜单根本不存在。
+# 处理：把 OUI 库随固件发布到 /www/luci-static/resources/view/nlbw/oui.json（见 files/），
+# 再把源码里的 URL 改成同源相对路径；改不成立即中止，避免白编。
+NLBW_JS=$(find feeds -path '*luci-app-nlbwmon*' -name display.js -path '*view/nlbw*' 2>/dev/null | head -n1)
+if [ -n "$NLBW_JS" ]; then
+	sed -i 's#https://raw\.githubusercontent\.com/jow-/oui-database/master/oui\.json#/luci-static/resources/view/nlbw/oui.json#g' "$NLBW_JS"
+	if grep -q 'raw.githubusercontent.com/jow-/oui-database' "$NLBW_JS"; then
+		echo "[part2] 错误: nlbwmon display.js 的 OUI 外链未替换成功: $NLBW_JS"
+		exit 1
+	fi
+	if ! grep -q "/luci-static/resources/view/nlbw/oui.json" "$NLBW_JS"; then
+		echo "[part2] 错误: nlbwmon display.js 未指向本地 OUI 库: $NLBW_JS"
+		exit 1
+	fi
+	echo "[part2] nlbwmon OUI 库已改为本地同源: $NLBW_JS"
+else
+	echo "[part2] 错误: 未找到 luci-app-nlbwmon 的 view/nlbw/display.js（feed 结构变了？）"
+	exit 1
+fi
+if [ ! -s files/www/luci-static/resources/view/nlbw/oui.json ]; then
+	echo "[part2] 错误: 缺少 files/www/luci-static/resources/view/nlbw/oui.json"
+	exit 1
+fi
+echo "[part2] 本地 OUI 库就位: $(wc -c < files/www/luci-static/resources/view/nlbw/oui.json) 字节"
+
 if grep -q 'krb5' package/qt6base/Makefile; then
 	echo "[part2] 错误: qt6base 仍依赖 krb5，OpenWrt 源里没有该包"
 	exit 1

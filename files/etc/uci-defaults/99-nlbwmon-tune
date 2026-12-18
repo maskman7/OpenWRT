@@ -1,0 +1,23 @@
+#!/bin/sh
+# nlbwmon（服务 → 带宽监控）落地调参
+#
+# 背景：nlbwmon 默认把数据库写到 /var/lib/nlbwmon，而 /var 在 OpenWrt 上是 tmpfs，
+# 每次重启历史流量全部清零，面板看起来永远是空的。这里改到 U 盘持久目录。
+# 数据库目录在 U 盘未挂载时不可写，由 block hotplug（91-nlbwmon-db）在盘挂上后拉起服务。
+
+if [ ! -x /usr/sbin/nlbwmon ]; then
+	exit 0
+fi
+
+# 提交间隔 24h -> 1h：重启最多丢 1 小时统计（U 盘 ext4 上写 DB 开销可忽略）
+uci -q set nlbwmon.@nlbwmon[0].commit_interval='1h'
+
+# 数据库迁到 U 盘（ext4，随盘持久）
+uci -q set nlbwmon.@nlbwmon[0].database_directory='/mnt/usb/nlbwmon'
+uci -q commit nlbwmon
+
+mkdir -p /mnt/usb/nlbwmon 2>/dev/null
+[ -d /mnt/usb/nlbwmon ] || logger -t nlbwmon-tune "U 盘未挂载，数据库目录等 hotplug 拉起后再生效"
+
+/etc/init.d/nlbwmon enable 2>/dev/null
+exit 0
