@@ -7,8 +7,9 @@ echo 'src-git vantage https://github.com/anothaDev/luci-theme-vantage' >> feeds.
 # alist 网盘聚合（luci-app-alist + alist 本体）
 echo 'src-git alist https://github.com/sbwml/luci-app-alist' >> feeds.conf.default
 
-# mosdns DNS 分流 / 去广告（luci-app-mosdns + mosdns 本体）
-echo 'src-git mosdns https://github.com/sbwml/luci-app-mosdns' >> feeds.conf.default
+# mosdns：build-6 起不再编入（装机后一直是 enabled=0 的停用状态，未进 DNS 链路），
+# 故连第三方源也不再克隆，省一次 git clone。需要时取消下面一行注释即可恢复。
+# echo 'src-git mosdns https://github.com/sbwml/luci-app-mosdns' >> feeds.conf.default
 
 # iStore 软件中心（B 方案：part2 去掉 store 对 GNU tar 的硬依赖，改用 busybox tar；
 # store 脚本仅用 tar -c/-czf/-zxf/-xz/-C，busybox tar 均可替代）。
