@@ -14,7 +14,7 @@ var snapshot = rpc.declare({
 var connections = rpc.declare({
 	object: 'maofan',
 	method: 'connections',
-	params: ['ip', 'proto', 'state', 'q', 'limit'],
+	params: ['ip', 'proto', 'state', 'q', 'limit', 'group_by', 'scope', 'weight', 'view'],
 	expect: {}
 });
 
@@ -43,6 +43,32 @@ var settingsSave = rpc.declare({
 	object: 'maofan',
 	method: 'settings_save',
 	params: ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check'],
+	expect: {}
+});
+
+var configExport = rpc.declare({
+	object: 'maofan',
+	method: 'config_export',
+	expect: {}
+});
+
+var configImport = rpc.declare({
+	object: 'maofan',
+	method: 'config_import',
+	params: ['payload'],
+	expect: {}
+});
+
+var upgradeStart = rpc.declare({
+	object: 'maofan',
+	method: 'upgrade_start',
+	params: ['use_mirror', 'target'],
+	expect: {}
+});
+
+var upgradeStatus = rpc.declare({
+	object: 'maofan',
+	method: 'upgrade_status',
 	expect: {}
 });
 
@@ -104,7 +130,11 @@ return view.extend({
 					opts.proto || '',
 					opts.state || '',
 					opts.q || '',
-					opts.limit || 200
+					opts.limit || 200,
+					opts.group_by || 'ip',
+					opts.scope || 'external',
+					opts.weight || 'rate',
+					opts.view || ''
 				);
 			},
 			deviceSave: function(mac, name, icon, access) {
@@ -136,6 +166,12 @@ return view.extend({
 					opts.update_check !== false
 				);
 			},
+			configExport: function() {
+				return configExport();
+			},
+			configImport: function(payload) {
+				return configImport(typeof payload === 'string' ? payload : JSON.stringify(payload || {}));
+			},
 			dhcpUrl: resolveMenuUrl(menuTree, ['admin/network/dhcp'], 'admin/network/dhcp'),
 			deviceGatewayUrl: resolveMenuUrl(menuTree, ['admin/network/device-gateway'], 'admin/network/device-gateway'),
 			urls: {
@@ -144,6 +180,13 @@ return view.extend({
 				firewall: resolveMenuUrl(menuTree, ['admin/network/firewall'], 'admin/network/firewall'),
 				syslog: resolveMenuUrl(menuTree, ['admin/status/logs/syslog', 'admin/status/logs', 'admin/status/syslog'], 'admin/status/syslog'),
 				software: resolveMenuUrl(menuTree, ['admin/system/package-manager', 'admin/system/opkg'], 'admin/system/package-manager')
+			},
+			upgradeStart: function(opts) {
+				opts = opts || {};
+				return upgradeStart(opts.use_mirror !== false, opts.target ? String(opts.target) : '');
+			},
+			upgradeStatus: function() {
+				return upgradeStatus();
 			},
 			nat: nat,
 			reboot: function() {
