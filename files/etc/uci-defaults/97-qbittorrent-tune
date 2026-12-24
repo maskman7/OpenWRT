@@ -1,0 +1,102 @@
+#!/bin/sh
+# 首次启动执行一次（成功后 OpenWrt 会自动删除本脚本）：
+#   1. qBittorrent 下载目录 / WebUI 端口 / WebUI 固定口令 一次性写成固件默认值；
+#   2. 服务开机自启；
+#   3. U 盘挂载后再由 hotplug 重启一次，确保 save_path 落在 ext4 上而不是根 overlay。
+#
+# 说明：这里写的是 PBKDF2-SHA512(100000, 64B) 哈希，不是明文口令；
+#       明文仍是用户既有的 WebUI 口令（admin / maskman7），改口令请直接 WebUI 里改。
+#       仓库为 public，如需更强隔离可删掉下面 PBKDF_LINE 这段，改为手工设置。
+
+CONF=/etc/qBittorrent/config/qBittorrent.conf
+CONFDIR=/etc/qBittorrent/config
+DL=/mnt/usb/downloads
+
+PBKDF_LINE='Password_PBKDF2="@ByteArray(FCqQj8vQtpL/dOSaowDoJg==:xSMisy50tbBEOhAwAqLolgdrrK6jWWLiDZGeJ9fk6X8HpAl98Ervt+Be3q8O40eeW8PGdh5HYToGP09k9ZKFow==)"'
+
+mkdir -p "$CONFDIR" "$DL/.tmp" 2>/dev/null
+
+if [ ! -f "$CONF" ]; then
+	umask 077
+	cat > "$CONF" <<EOF
+[Application]
+FileLogger\Age=1
+FileLogger\AgeType=1
+FileLogger\Backup=true
+FileLogger\DeleteOld=true
+FileLogger\Enabled=true
+FileLogger\MaxSizeBytes=66560
+FileLogger\Path=/var/log/qbittorrent
+
+[AutoRun]
+enabled=false
+program=
+
+[BitTorrent]
+Session\AddTrackersFromURLEnabled=true
+Session\AdditionalTrackersURL=https://trackerslist.com/all.txt
+Session\AutoBanUnknownPeer=true
+Session\DefaultSavePath=$DL
+Session\DisableAutoTMMByDefault=false
+Session\Port=6881
+Session\StartPaused=false
+Session\TempPath=$DL/.tmp
+
+[LegalNotice]
+Accepted=true
+
+[Preferences]
+General\Locale=zh_CN
+
+[WebUI]
+Address=*
+CSRFProtection=false
+Port=8080
+Username=admin
+$PBKDF_LINE
+EOF
+	umask 022
+	logger -t qb-defaults "已生成默认 qBittorrent 配置（下载目录 $DL / WebUI 8080）"
+else
+	# 已有配置（保留配置升级 / keep.d 带回）：只校正关键项，不动其它设置
+	# [BitTorrent] 段的键带 Session\ 前缀，可直接 sed；
+	# [WebUI] 段的键是裸键（Port/Address/Username），只在 [WebUI] 段内替换，避免误伤别的段。
+	sed -i \
+		-e "s,^Session\\\\DefaultSavePath=.*,Session\\\\DefaultSavePath=$DL," \
+		-e "s,^Session\\\\TempPath=.*,Session\\\\TempPath=$DL/.tmp," \
+		-e "s,^Session\\\\Port=.*,Session\\\\Port=6881," \
+		"$CONF"
+
+	awk -v dl="$DL" '
+		/^\[.*\]$/ { sec = $0 }
+		sec == "[WebUI]" && /^Port=/     { print "Port=8080"; next }
+		sec == "[WebUI]" && /^Address=/  { print "Address=*"; next }
+		sec == "[WebUI]" && /^Username=/ { print "Username=admin"; next }
+		{ print }
+	' "$CONF" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+
+	if ! grep -q '^Password_PBKDF2=' "$CONF"; then
+		if grep -q '^\[WebUI\]' "$CONF"; then
+			awk -v line="$PBKDF_LINE" '/^\[WebUI\]$/ { print; print line; next } { print }' \
+				"$CONF" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+		else
+			printf '\n[WebUI]\nAddress=*\nPort=8080\nUsername=admin\n%s\n' "$PBKDF_LINE" >> "$CONF"
+		fi
+	fi
+
+	# 若 [WebUI] 段整体缺失关键键，则补齐
+	grep -q '^\[WebUI\]' "$CONF" || printf '\n[WebUI]\n' >> "$CONF"
+	logger -t qb-defaults "已校正既有 qBittorrent 配置（下载目录 $DL / WebUI 8080）"
+fi
+
+# service 自启 + 下载目录
+touch /etc/config/qbittorrent
+uci -q set qbittorrent.config.enabled='1'
+uci -q set qbittorrent.config.download_dir="$DL"
+uci -q set qbittorrent.config.http_port='8080'
+uci -q commit qbittorrent
+
+/etc/init.d/qbittorrent enable >/dev/null 2>&1
+/etc/init.d/qbittorrent restart >/dev/null 2>&1
+
+exit 0
