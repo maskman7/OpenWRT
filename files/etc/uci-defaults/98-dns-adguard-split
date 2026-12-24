@@ -1,0 +1,26 @@
+#!/bin/sh
+# 让「AGH 占 53 / dnsmasq 退 5353 / 起不来自动回退」这套分工在开机时自愈。
+# 首次刷机、保留配置刷机都会跑到这里。
+
+chmod +x /etc/init.d/agh-dns-split /usr/share/agh-dns-split.sh 2>/dev/null
+/etc/init.d/agh-dns-split enable >/dev/null 2>&1
+
+# 清掉旧版写在 /etc/rc.local 里的一次性看门狗，避免和新脚本重复执行
+if grep -q 'agh-boot-guard' /etc/rc.local 2>/dev/null; then
+	cp /etc/rc.local /etc/rc.local.bak-agh 2>/dev/null
+	cat > /etc/rc.local <<'EOF'
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+exit 0
+EOF
+	chmod +x /etc/rc.local
+	logger -t agh-dns-split "已清理 rc.local 中的旧看门狗（备份 rc.local.bak-agh）"
+fi
+
+# 保留配置刷机：AGH 已配置的话，本次开机就按新分工倒一次端口
+if [ -f /etc/adguardhome/adguardhome.yaml ]; then
+	/etc/init.d/agh-dns-split restart >/dev/null 2>&1
+fi
+
+exit 0
