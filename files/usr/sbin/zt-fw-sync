@@ -1,0 +1,60 @@
+#!/bin/sh
+# ZeroTier 接口防火墙同步
+# 作用：把 zt* 设备归入独立 zone（input ACCEPT / forward REJECT），并允许 zt->lan 转发
+# 调用方：/etc/uci-defaults/96-zerotier-firewall（首启）、/etc/hotplug.d/net/20-zt-firewall（设备出现时）
+
+DEVS=""
+for d in /sys/class/net/zt*; do
+	[ -e "$d" ] && DEVS="$DEVS ${d##*/}"
+done
+[ -z "$DEVS" ] && exit 0
+
+CHANGED=0
+
+ZN=""
+for s in $(uci show firewall 2>/dev/null | sed -n "s/^firewall\.\([^.=]*\)\.name='zt'$/\1/p"); do
+	ZN="$s"
+	break
+done
+if [ -z "$ZN" ]; then
+	uci add firewall zone >/dev/null || exit 0
+	ZN=$(uci show firewall | sed -n "s/^firewall\.\([^.=]*\)=zone$/\1/p" | tail -1)
+	[ -z "$ZN" ] && exit 0
+	CHANGED=1
+fi
+
+[ "$(uci -q get firewall.$ZN.name)" = "zt" ] || { uci set firewall.$ZN.name='zt'; CHANGED=1; }
+[ "$(uci -q get firewall.$ZN.input)" = "ACCEPT" ] || { uci set firewall.$ZN.input='ACCEPT'; CHANGED=1; }
+[ "$(uci -q get firewall.$ZN.output)" = "ACCEPT" ] || { uci set firewall.$ZN.output='ACCEPT'; CHANGED=1; }
+[ "$(uci -q get firewall.$ZN.forward)" = "REJECT" ] || { uci set firewall.$ZN.forward='REJECT'; CHANGED=1; }
+[ "$(uci -q get firewall.$ZN.masq)" = "0" ] || { uci set firewall.$ZN.masq='0'; CHANGED=1; }
+
+CUR=$(uci -q get firewall.$ZN.device | tr ' ' '\n' | sort | tr '\n' ' ')
+WANT=$(for d in $DEVS; do echo "$d"; done | sort | tr '\n' ' ')
+if [ "$CUR" != "$WANT" ]; then
+	uci -q delete firewall.$ZN.device
+	uci -q delete firewall.$ZN.network
+	for d in $DEVS; do
+		uci add_list firewall.$ZN.device="$d"
+	done
+	CHANGED=1
+fi
+
+if [ "$(uci -q get firewall.ztlan.src)" != "zt" ] || [ "$(uci -q get firewall.ztlan.dest)" != "lan" ]; then
+	uci -q delete firewall.ztlan
+	uci set firewall.ztlan=forwarding
+	uci set firewall.ztlan.src='zt'
+	uci set firewall.ztlan.dest='lan'
+	uci set firewall.ztlan.family='any'
+	CHANGED=1
+fi
+
+if [ "$CHANGED" = "1" ]; then
+	uci commit firewall
+	/etc/init.d/firewall reload >/dev/null 2>&1
+	logger -t zt-fw-sync "zone=zt device=$WANT 已同步并重载防火墙"
+else
+	nft list chain inet fw4 input 2>/dev/null | grep -q "jump input_zt" || /etc/init.d/firewall reload >/dev/null 2>&1
+fi
+
+exit 0

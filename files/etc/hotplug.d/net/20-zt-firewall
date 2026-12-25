@@ -1,0 +1,12 @@
+#!/bin/sh
+# ZeroTier 设备出现/消失时同步防火墙 zone，避免开机 firewall 先起导致 zt 无 zone
+case "$ACTION" in
+	add|remove) ;;
+	*) exit 0 ;;
+esac
+case "$DEVICE" in
+	zt*) ;;
+	*) exit 0 ;;
+esac
+( sleep 2; /usr/sbin/zt-fw-sync ) &
+exit 0
