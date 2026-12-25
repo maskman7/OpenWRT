@@ -1,0 +1,11 @@
+#!/bin/sh
+# 清理构建时自动写入、但上游并不存在的第三方 feed 仓库行（istore / diskman）
+# 这两行指向 downloads.openwrt.org/snapshots/packages/<arch>/<feed>/，必然 404，
+# 会让 apk update 报 "stale/unavailable repositories"，LuCI 软件包管理器直接不继续。
+F=/etc/apk/repositories.d/distfeeds.list
+[ -f "$F" ] || exit 0
+if grep -qE '/(istore|diskman)/packages\.adb' "$F"; then
+	sed -i -E '\#/(istore|diskman)/packages\.adb#d' "$F"
+	logger -t apk-feeds "已移除失效 feed 行: istore/diskman"
+fi
+exit 0
