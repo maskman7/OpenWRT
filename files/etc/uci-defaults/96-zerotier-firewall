@@ -1,0 +1,59 @@
+#!/bin/sh
+# 首启/刷机后把 ZeroTier 接口纳入防火墙 zone，避免组网流量被 input REJECT 拒绝
+# 机制：ZeroTier 接口名为 zt+网络ID（如 ztks545j6w），不是 uci network 段，
+#       因此用 zone 的 device 选项绑定物理设备名，而不是 network 逻辑接口名。
+
+# 找到 ZeroTier 设备名
+ZTIF=""
+for d in /sys/class/net/zt*; do
+	[ -e "$d" ] || continue
+	ZTIF="${d##*/}"
+	break
+done
+
+# 设备还没有（zerotier 未启动/未加入网络）时，等接口出现再配置，最多等 90 秒
+i=0
+while [ -z "$ZTIF" ] && [ $i -lt 90 ]; do
+	sleep 1
+	i=$((i + 1))
+	for d in /sys/class/net/zt*; do
+		[ -e "$d" ] || continue
+		ZTIF="${d##*/}"
+		break
+	done
+done
+
+[ -z "$ZTIF" ] && exit 0
+
+# 复用已有的 zt zone，否则新建
+ZN=""
+for s in $(uci show firewall | sed -n "s/^firewall\.\([^.=]*\)\.name='zt'$/\1/p"); do
+	ZN="$s"
+	break
+done
+[ -z "$ZN" ] && {
+	uci add firewall zone >/dev/null
+	ZN=$(uci show firewall | sed -n "s/^firewall\.\([^.=]*\)=zone$/\1/p" | tail -1)
+	[ -z "$ZN" ] && exit 0
+}
+
+uci set firewall.$ZN.name='zt'
+uci set firewall.$ZN.input='ACCEPT'
+uci set firewall.$ZN.output='ACCEPT'
+uci set firewall.$ZN.forward='REJECT'
+uci set firewall.$ZN.masq='0'
+uci -q delete firewall.$ZN.network
+uci -q delete firewall.$ZN.device
+uci add_list firewall.$ZN.device="$ZTIF"
+
+# ZeroTier 端可访问 LAN 内设备（192.168.18.0/24）
+uci -q delete firewall.ztlan
+uci set firewall.ztlan=forwarding
+uci set firewall.ztlan.src='zt'
+uci set firewall.ztlan.dest='lan'
+uci set firewall.ztlan.family='any'
+
+uci commit firewall
+/etc/init.d/firewall reload >/dev/null 2>&1
+
+exit 0
